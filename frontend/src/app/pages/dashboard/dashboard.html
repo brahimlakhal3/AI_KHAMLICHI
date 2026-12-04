@@ -1,0 +1,519 @@
+<main id="main-content" tabindex="-1" class="page">
+  <div class="container">
+    <header class="page-head">
+      <div class="page-head__text">
+        <p class="eyebrow">Vue d'ensemble</p>
+        <h1>Tableau de bord</h1>
+        <p class="page-subtitle">
+          Ventes mensuelles, performance des modèles et prévisions pour
+          {{ data()?.period?.current?.label ?? 'ce mois' }} et
+          {{ data()?.period?.next?.label ?? 'le mois suivant' }}.
+        </p>
+      </div>
+      <div class="page-actions">
+        <button
+          type="button"
+          class="btn btn--secondary"
+          (click)="load()"
+          [disabled]="loading()"
+        >
+          <span class="material-icons-outlined" aria-hidden="true">refresh</span>
+          {{ loading() ? 'Actualisation…' : 'Actualiser' }}
+        </button>
+        <a class="btn btn--primary" routerLink="/analyse">
+          <span class="material-icons-outlined" aria-hidden="true">auto_awesome</span>
+          Analyse IA
+        </a>
+      </div>
+    </header>
+
+    @if (error()) {
+      <div class="notice notice--error" role="alert">
+        <span class="material-icons-outlined" aria-hidden="true">error_outline</span>
+        <div>
+          <strong>Chargement impossible</strong>
+          <p>{{ error() }}</p>
+        </div>
+        <button type="button" class="btn btn--secondary btn--small" (click)="load()">
+          Réessayer
+        </button>
+      </div>
+    }
+
+    @if (loading() && !data()) {
+      <div class="card loading-card" role="status" aria-live="polite">
+        <span class="spinner material-icons-outlined" aria-hidden="true">progress_activity</span>
+        <span>Chargement des ventes et des modèles…</span>
+      </div>
+    }
+
+    @if (data(); as d) {
+      <section class="kpi-grid" aria-label="Indicateurs clés">
+        <article class="card kpi-card">
+          <div class="kpi-label">
+            <span class="material-icons-outlined" aria-hidden="true">payments</span>
+            Ventes · 12 mois
+          </div>
+          <p class="kpi-value" [title]="money(d.kpis.total_revenue_12m, false)">
+            {{ money(d.kpis.total_revenue_12m) }}
+          </p>
+          <div class="kpi-foot">
+            <span
+              class="badge"
+              [class.badge--positive]="tone(d.kpis.total_revenue_growth_pct) === 'positive'"
+              [class.badge--negative]="tone(d.kpis.total_revenue_growth_pct) === 'negative'"
+            >
+              <span class="material-icons-outlined" aria-hidden="true">
+                {{ growthIcon(d.kpis.total_revenue_growth_pct) }}
+              </span>
+              {{ signedPercent(d.kpis.total_revenue_growth_pct) }}
+            </span>
+            <span class="kpi-note">vs 12 mois précédents</span>
+          </div>
+        </article>
+
+        <article class="card kpi-card">
+          <div class="kpi-label">
+            <span class="material-icons-outlined" aria-hidden="true">calendar_month</span>
+            Moyenne mensuelle
+          </div>
+          <p class="kpi-value" [title]="money(d.kpis.avg_monthly_revenue_12m, false)">
+            {{ money(d.kpis.avg_monthly_revenue_12m) }}
+          </p>
+          <div class="kpi-foot">
+            <span class="kpi-note">Sur 12 mois · meilleur mois : {{ d.kpis.best_month.label }}</span>
+          </div>
+        </article>
+
+        <article class="card kpi-card kpi-card--forecast">
+          <div class="kpi-label">
+            <span class="material-icons-outlined" aria-hidden="true">trending_up</span>
+            Prévision · ce mois
+          </div>
+          <p class="kpi-month">{{ d.kpis.current_forecast.label }}</p>
+          <p class="kpi-value" [title]="money(d.kpis.current_forecast.value, false)">
+            {{ money(d.kpis.current_forecast.value) }}
+          </p>
+          <div class="kpi-foot">
+            <span
+              class="badge"
+              [class.badge--positive]="tone(d.kpis.last_month_growth_pct) === 'positive'"
+              [class.badge--negative]="tone(d.kpis.last_month_growth_pct) === 'negative'"
+            >
+              <span class="material-icons-outlined" aria-hidden="true">
+                {{ growthIcon(d.kpis.last_month_growth_pct) }}
+              </span>
+              {{ signedPercent(d.kpis.last_month_growth_pct) }}
+            </span>
+            <span class="kpi-note">
+              IC 80 % · {{ money(d.kpis.current_forecast.low) }} – {{ money(d.kpis.current_forecast.high) }}
+            </span>
+          </div>
+        </article>
+
+        <article class="card kpi-card kpi-card--forecast">
+          <div class="kpi-label">
+            <span class="material-icons-outlined" aria-hidden="true">query_stats</span>
+            Prévision · mois suivant
+          </div>
+          <p class="kpi-month">{{ d.kpis.next_forecast.label }}</p>
+          <p class="kpi-value" [title]="money(d.kpis.next_forecast.value, false)">
+            {{ money(d.kpis.next_forecast.value) }}
+          </p>
+          <div class="kpi-foot">
+            <span
+              class="badge"
+              [class.badge--positive]="tone(d.kpis.next_forecast_growth_pct) === 'positive'"
+              [class.badge--negative]="tone(d.kpis.next_forecast_growth_pct) === 'negative'"
+            >
+              <span class="material-icons-outlined" aria-hidden="true">
+                {{ growthIcon(d.kpis.next_forecast_growth_pct) }}
+              </span>
+              {{ signedPercent(d.kpis.next_forecast_growth_pct) }}
+            </span>
+            <span class="kpi-note">
+              IC 80 % · {{ money(d.kpis.next_forecast.low) }} – {{ money(d.kpis.next_forecast.high) }}
+            </span>
+          </div>
+        </article>
+      </section>
+
+      <section class="dashboard-grid">
+        <article class="card chart-card">
+          <div class="card-head">
+            <div>
+              <h2>Évolution des ventes</h2>
+              <p class="card-subtitle">24 derniers mois et prévisions à 2 mois.</p>
+            </div>
+            <div class="legend" aria-hidden="true">
+              <span class="legend-item">
+                <span class="legend-line legend-line--actual"></span>
+                Réel
+              </span>
+              <span class="legend-item">
+                <span class="legend-line legend-line--forecast"></span>
+                Prévision
+              </span>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <app-sales-chart [series]="d.series" [currency]="d.currency" />
+          </div>
+        </article>
+
+        <aside class="side-stack" aria-label="Prévisions et modèle retenu">
+          <article class="card forecast-card">
+            <div class="card-head">
+              <div>
+                <h2>Prévisions</h2>
+                <p class="card-subtitle">Intervalle de confiance à 80 %.</p>
+              </div>
+              <span class="material-icons-outlined card-icon" aria-hidden="true">query_stats</span>
+            </div>
+
+            <div class="forecast-list">
+              <div class="forecast-row">
+                <div class="forecast-row__top">
+                  <span class="forecast-label">Ce mois</span>
+                  <span
+                    class="badge"
+                    [class.badge--positive]="tone(d.kpis.growth_probability_current - 0.5) === 'positive'"
+                    [class.badge--negative]="tone(d.kpis.growth_probability_current - 0.5) === 'negative'"
+                  >
+                    <span class="material-icons-outlined" aria-hidden="true">
+                      {{ probabilityIcon(d.kpis.growth_probability_current) }}
+                    </span>
+                    {{ probabilityBadge(d.kpis.growth_probability_current) }}
+                  </span>
+                </div>
+                <p class="forecast-month">{{ d.kpis.current_forecast.label }}</p>
+                <p class="forecast-value">{{ money(d.kpis.current_forecast.value) }}</p>
+                <p class="forecast-range">
+                  {{ money(d.kpis.current_forecast.low) }} – {{ money(d.kpis.current_forecast.high) }}
+                </p>
+              </div>
+
+              <div class="forecast-divider"></div>
+
+              <div class="forecast-row">
+                <div class="forecast-row__top">
+                  <span class="forecast-label">Mois suivant</span>
+                  <span
+                    class="badge"
+                    [class.badge--positive]="tone(d.kpis.growth_probability - 0.5) === 'positive'"
+                    [class.badge--negative]="tone(d.kpis.growth_probability - 0.5) === 'negative'"
+                  >
+                    <span class="material-icons-outlined" aria-hidden="true">
+                      {{ probabilityIcon(d.kpis.growth_probability) }}
+                    </span>
+                    {{ probabilityBadge(d.kpis.growth_probability) }}
+                  </span>
+                </div>
+                <p class="forecast-month">{{ d.kpis.next_forecast.label }}</p>
+                <p class="forecast-value">{{ money(d.kpis.next_forecast.value) }}</p>
+                <p class="forecast-range">
+                  {{ money(d.kpis.next_forecast.low) }} – {{ money(d.kpis.next_forecast.high) }}
+                </p>
+              </div>
+            </div>
+
+            <div class="probability-block">
+              <div class="probability-head">
+                <span>Probabilité de hausse · mois suivant</span>
+                <strong>{{ probabilityValue(d.kpis.growth_probability) }} %</strong>
+              </div>
+              <div
+                class="meter"
+                role="meter"
+                aria-label="Probabilité de hausse du mois suivant"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                [attr.aria-valuenow]="probabilityValue(d.kpis.growth_probability)"
+              >
+                <span
+                  class="meter__fill"
+                  [style.width.%]="probabilityValue(d.kpis.growth_probability)"
+                ></span>
+              </div>
+              <p class="probability-note">
+                Consensus des {{ d.classification_models.length }} classifieurs.
+              </p>
+            </div>
+          </article>
+
+          <article class="card model-card">
+            <div class="card-head">
+              <div>
+                <h2>Modèle retenu</h2>
+                <p class="card-subtitle">Meilleur score de validation.</p>
+              </div>
+              <span class="badge badge--success">R² {{ metric(d.kpis.model.r2) }}</span>
+            </div>
+            <div class="model-body">
+              <p class="model-name">{{ d.kpis.model.name }}</p>
+              <span class="badge badge--ensemble">{{ d.kpis.model.family }}</span>
+              <dl class="metric-list">
+                <div>
+                  <dt>R²</dt>
+                  <dd>{{ metric(d.kpis.model.r2) }}</dd>
+                </div>
+                <div>
+                  <dt>MAE</dt>
+                  <dd>{{ money(d.kpis.model.mae) }}</dd>
+                </div>
+                <div>
+                  <dt>RMSE</dt>
+                  <dd>{{ money(d.kpis.model.rmse) }}</dd>
+                </div>
+              </dl>
+              <p class="model-note">
+                Entraîné sur {{ d.dataset.train }} mois · validé sur {{ d.dataset.test }} mois.
+              </p>
+            </div>
+          </article>
+        </aside>
+      </section>
+
+      <section class="split-grid">
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2>Derniers mois</h2>
+              <p class="card-subtitle">Ventes réelles et variation mensuelle.</p>
+            </div>
+            <span class="material-icons-outlined card-icon" aria-hidden="true">calendar_month</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <caption class="sr-only">Six derniers mois de ventes</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Mois</th>
+                  <th scope="col" class="num">Ventes</th>
+                  <th scope="col" class="num">Commandes</th>
+                  <th scope="col" class="num">Variation</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (month of d.recent_months; track month.month) {
+                  <tr>
+                    <td data-label="Mois" class="cell-title">{{ month.label }}</td>
+                    <td data-label="Ventes" class="num">{{ money(month.revenue) }}</td>
+                    <td data-label="Commandes" class="num">{{ number(month.orders) }}</td>
+                    <td data-label="Variation" class="num">
+                      <span class="delta" [class.delta--negative]="month.growth_pct < 0">
+                        {{ signedPercent(month.growth_pct) }}
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card categories-card">
+          <div class="card-head">
+            <div>
+              <h2>Répartition par catégorie</h2>
+              <p class="card-subtitle">12 derniers mois.</p>
+            </div>
+            <span class="material-icons-outlined card-icon" aria-hidden="true">category</span>
+          </div>
+          <div class="category-list">
+            @for (category of d.categories; track category.name) {
+              <div class="category-row">
+                <div class="category-row__head">
+                  <span class="category-name">{{ category.name }}</span>
+                  <span class="category-value">{{ money(category.revenue) }}</span>
+                </div>
+                <div class="category-bar" aria-hidden="true">
+                  <span [style.width.%]="categoryShare(category.share)"></span>
+                </div>
+                <div class="category-meta">
+                  <span>{{ percent(category.share, 1) }} des ventes</span>
+                  <span class="delta" [class.delta--negative]="category.growth_pct < 0">
+                    {{ signedPercent(category.growth_pct) }}
+                  </span>
+                </div>
+              </div>
+            }
+          </div>
+        </article>
+      </section>
+
+      <section class="card models-card">
+        <div class="card-head models-head">
+          <div>
+            <h2>Performance des modèles</h2>
+            <p class="card-subtitle">
+              Comparaison sur les {{ d.dataset.test }} derniers mois réels. Le meilleur modèle est utilisé pour les prévisions.
+            </p>
+          </div>
+          <span class="badge badge--neutral">{{ modelCount() }} modèles</span>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Famille de modèles">
+          <button
+            id="tab-regression"
+            type="button"
+            role="tab"
+            [attr.aria-selected]="activeTab() === 'regression'"
+            aria-controls="panel-models"
+            [class.is-active]="activeTab() === 'regression'"
+            (click)="setTab('regression')"
+          >
+            Régression
+            <span class="tab-count">{{ regressionModels().length }}</span>
+          </button>
+          <button
+            id="tab-classification"
+            type="button"
+            role="tab"
+            [attr.aria-selected]="activeTab() === 'classification'"
+            aria-controls="panel-models"
+            [class.is-active]="activeTab() === 'classification'"
+            (click)="setTab('classification')"
+          >
+            Classification
+            <span class="tab-count">{{ classificationModels().length }}</span>
+          </button>
+        </div>
+
+        <div
+          id="panel-models"
+          role="tabpanel"
+          [attr.aria-labelledby]="activeTab() === 'regression' ? 'tab-regression' : 'tab-classification'"
+          class="table-wrap"
+        >
+          @if (activeTab() === 'regression') {
+            <table class="data-table">
+              <caption class="sr-only">Comparaison des modèles de régression</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Modèle</th>
+                  <th scope="col">Famille</th>
+                  <th scope="col" class="num">R²</th>
+                  <th scope="col" class="num">MAE</th>
+                  <th scope="col" class="num">RMSE</th>
+                  <th scope="col" class="num">Statut</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (model of regressionModels(); track model.name) {
+                  <tr [class.is-best]="model.is_best">
+                    <td data-label="Modèle" class="cell-title">{{ model.name }}</td>
+                    <td data-label="Famille">
+                      <span
+                        class="badge"
+                        [class.badge--ensemble]="model.family === 'Ensemble'"
+                        [class.badge--neutral]="model.family !== 'Ensemble'"
+                      >
+                        {{ model.family }}
+                      </span>
+                    </td>
+                    <td data-label="R²" class="num">{{ metric(model.r2) }}</td>
+                    <td data-label="MAE" class="num">{{ money(model.mae) }}</td>
+                    <td data-label="RMSE" class="num">{{ money(model.rmse) }}</td>
+                    <td data-label="Statut" class="num">
+                      @if (model.is_best) {
+                        <span class="badge badge--success">Retenu</span>
+                      } @else {
+                        <span class="badge badge--neutral">Alternatif</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          } @else {
+            <table class="data-table">
+              <caption class="sr-only">Comparaison des modèles de classification</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Modèle</th>
+                  <th scope="col">Famille</th>
+                  <th scope="col" class="num">Exactitude</th>
+                  <th scope="col" class="num">Précision</th>
+                  <th scope="col" class="num">Rappel</th>
+                  <th scope="col" class="num">F1</th>
+                  <th scope="col" class="num">Statut</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (model of classificationModels(); track model.name) {
+                  <tr [class.is-best]="model.is_best">
+                    <td data-label="Modèle" class="cell-title">{{ model.name }}</td>
+                    <td data-label="Famille">
+                      <span
+                        class="badge"
+                        [class.badge--ensemble]="model.family === 'Ensemble'"
+                        [class.badge--neutral]="model.family !== 'Ensemble'"
+                      >
+                        {{ model.family }}
+                      </span>
+                    </td>
+                    <td data-label="Exactitude" class="num">{{ percent(model.accuracy) }}</td>
+                    <td data-label="Précision" class="num">{{ percent(model.precision) }}</td>
+                    <td data-label="Rappel" class="num">{{ percent(model.recall) }}</td>
+                    <td data-label="F1" class="num">{{ percent(model.f1) }}</td>
+                    <td data-label="Statut" class="num">
+                      @if (model.is_best) {
+                        <span class="badge badge--success">Retenu</span>
+                      } @else {
+                        <span class="badge badge--neutral">Alternatif</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        </div>
+        <p class="table-note">
+          Les métriques sont calculées sur les {{ d.dataset.test }} derniers mois réels.
+          Un R² négatif signifie que le modèle fait moins bien qu'une moyenne simple.
+        </p>
+      </section>
+
+      <section class="card insights-card">
+        <div class="card-head">
+          <div>
+            <h2>Lecture rapide</h2>
+            <p class="card-subtitle">Signaux détectés dans les données.</p>
+          </div>
+          <a class="btn btn--secondary btn--small" routerLink="/analyse">
+            <span class="material-icons-outlined" aria-hidden="true">auto_awesome</span>
+            Approfondir avec Gemini
+          </a>
+        </div>
+        <div class="insight-grid">
+          <div class="insight">
+            <span class="material-icons-outlined insight-icon" aria-hidden="true">trending_up</span>
+            <div>
+              <h3>Tendance</h3>
+              <p>{{ d.insights.trend }}</p>
+            </div>
+          </div>
+          <div class="insight">
+            <span class="material-icons-outlined insight-icon" aria-hidden="true">calendar_month</span>
+            <div>
+              <h3>Saisonnalité</h3>
+              <p>{{ d.insights.seasonality }}</p>
+            </div>
+          </div>
+          <div class="insight">
+            <span class="material-icons-outlined insight-icon" aria-hidden="true">category</span>
+            <div>
+              <h3>Catégorie dominante</h3>
+              <p>{{ d.insights.top_category }}</p>
+            </div>
+          </div>
+        </div>
+        <p class="insight-foot">
+          Dernière mise à jour : {{ date(d.generated_at) }} · Devise : {{ d.currency }}
+        </p>
+      </section>
+    }
+  </div>
+</main>

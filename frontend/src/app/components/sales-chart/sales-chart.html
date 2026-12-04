@@ -1,0 +1,114 @@
+@if (chart().hasData) {
+  <div class="chart-shell">
+    <svg
+      class="chart-svg"
+      [attr.viewBox]="'0 0 ' + chart().width + ' ' + chart().height"
+      role="img"
+      [attr.aria-label]="ariaLabel()"
+      (pointermove)="onPointerMove($event)"
+      (pointerleave)="onPointerLeave()"
+    >
+      <title>Évolution des ventes mensuelles</title>
+      <desc>{{ ariaLabel() }}</desc>
+
+      @for (tick of chart().yTicks; track tick.value) {
+        <line
+          class="grid-line"
+          [attr.x1]="chart().padLeft"
+          [attr.x2]="chart().width - chart().padRight"
+          [attr.y1]="tick.y"
+          [attr.y2]="tick.y"
+        />
+        <text
+          class="axis-label axis-label--y"
+          [attr.x]="chart().padLeft - 10"
+          [attr.y]="tick.y + 4"
+          text-anchor="end"
+        >
+          {{ tick.label }}
+        </text>
+      }
+
+      <path class="area" [attr.d]="chart().areaPath" />
+      <path class="forecast-band" [attr.d]="chart().bandPath" />
+      <path class="line line--actual" [attr.d]="chart().actualPath" />
+      <path class="line line--forecast" [attr.d]="chart().forecastPath" />
+
+      <line
+        class="axis-line"
+        [attr.x1]="chart().padLeft"
+        [attr.x2]="chart().width - chart().padRight"
+        [attr.y1]="chart().height - chart().padBottom"
+        [attr.y2]="chart().height - chart().padBottom"
+      />
+
+      @for (label of chart().labels; track label.index) {
+        <text
+          class="axis-label axis-label--x"
+          [attr.x]="label.x"
+          [attr.y]="chart().height - chart().padBottom + 22"
+          [attr.text-anchor]="label.anchor"
+        >
+          {{ label.text }}
+        </text>
+      }
+
+      @if (chart().lastActual; as lastActual) {
+        <circle
+          class="dot dot--last"
+          [attr.cx]="lastActual.x"
+          [attr.cy]="lastActual.y"
+          r="4"
+        />
+      }
+
+      @for (dot of chart().forecastDots; track dot.index) {
+        <circle
+          class="dot dot--forecast"
+          [attr.cx]="dot.x"
+          [attr.cy]="dot.y"
+          r="4"
+        />
+      }
+
+      @if (hoverPoint(); as hover) {
+        <line
+          class="hover-line"
+          [attr.x1]="hover.x"
+          [attr.x2]="hover.x"
+          [attr.y1]="chart().padTop"
+          [attr.y2]="chart().height - chart().padBottom"
+        />
+        <circle
+          class="dot dot--hover"
+          [attr.cx]="hover.x"
+          [attr.cy]="hover.y"
+          r="5"
+        />
+      }
+    </svg>
+
+    @if (hoverPoint(); as hover) {
+      <div
+        class="chart-tooltip"
+        [style.left.%]="hover.leftPct"
+        [style.top.%]="hover.topPct"
+        role="status"
+      >
+        <span class="tooltip-month">{{ hover.label }}</span>
+        <strong class="tooltip-value">{{ money(hover.revenue) }}</strong>
+        <span
+          class="tooltip-tag"
+          [class.tooltip-tag--forecast]="hover.is_forecast"
+        >
+          {{ hover.is_forecast ? 'Prévision' : 'Réel' }}
+        </span>
+      </div>
+    }
+  </div>
+} @else {
+  <div class="chart-empty" role="status">
+    <span class="material-icons-outlined" aria-hidden="true">show_chart</span>
+    <p>Aucune donnée de ventes à afficher.</p>
+  </div>
+}

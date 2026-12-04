@@ -1,0 +1,284 @@
+<main id="main-content" tabindex="-1" class="page">
+  <div class="container">
+    <header class="page-head">
+      <div class="page-head__text">
+        <p class="eyebrow">Analyse assistée</p>
+        <h1>Analyse IA</h1>
+        <p class="page-subtitle">
+          Une synthèse commerciale générée par Gemini à partir des ventes, des
+          modèles et des prévisions.
+        </p>
+      </div>
+      <div class="page-actions">
+        <button
+          type="button"
+          class="btn btn--secondary"
+          (click)="refreshAll()"
+          [disabled]="loading()"
+        >
+          <span class="material-icons-outlined" aria-hidden="true">refresh</span>
+          {{ loading() ? 'Analyse…' : 'Actualiser' }}
+        </button>
+        <button
+          type="button"
+          class="btn btn--primary"
+          (click)="generate(submittedQuestion() ?? undefined)"
+          [disabled]="loading()"
+        >
+          <span class="material-icons-outlined" aria-hidden="true">auto_awesome</span>
+          {{ loading() ? 'Génération…' : 'Régénérer' }}
+        </button>
+      </div>
+    </header>
+
+    @if (error()) {
+      <div class="notice notice--error" role="alert">
+        <span class="material-icons-outlined" aria-hidden="true">error_outline</span>
+        <div>
+          <strong>Analyse indisponible</strong>
+          <p>{{ error() }}</p>
+        </div>
+        <button
+          type="button"
+          class="btn btn--secondary btn--small"
+          (click)="generate(submittedQuestion() ?? undefined)"
+        >
+          Réessayer
+        </button>
+      </div>
+    }
+
+    <div class="analysis-grid">
+      <section class="card ai-card" aria-labelledby="ai-title">
+        <div class="card-head ai-head">
+          <div class="ai-title-wrap">
+            <span class="ai-icon material-icons-outlined" aria-hidden="true">auto_awesome</span>
+            <div>
+              <h2 id="ai-title">Synthèse commerciale</h2>
+              <p class="card-subtitle">
+                @if (analysis(); as current) {
+                  {{ modelLabel() }} · générée le {{ date(current.generated_at) }}
+                } @else {
+                  En attente de génération.
+                }
+              </p>
+            </div>
+          </div>
+          @if (analysis(); as current) {
+            <span
+              class="badge"
+              [class.badge--success]="current.source === 'gemini'"
+              [class.badge--neutral]="current.source !== 'gemini'"
+            >
+              <span class="material-icons-outlined" aria-hidden="true">
+                {{ current.source === 'gemini' ? 'verified' : 'info' }}
+              </span>
+              {{ current.source === 'gemini' ? 'Gemini' : 'Analyse locale' }}
+            </span>
+          }
+        </div>
+
+        <div class="ai-body">
+          @if (loading() && analysis()) {
+            <div class="notice notice--info" role="status" aria-live="polite">
+              <span class="spinner material-icons-outlined" aria-hidden="true">progress_activity</span>
+              <p>Mise à jour de l'analyse…</p>
+            </div>
+          }
+
+          @if (loading() && !analysis()) {
+            <div class="ai-loading" role="status" aria-live="polite">
+              <span class="spinner material-icons-outlined" aria-hidden="true">progress_activity</span>
+              <div>
+                <strong>Analyse en cours…</strong>
+                <p>Gemini examine les ventes, les prévisions et les performances des modèles.</p>
+              </div>
+            </div>
+          } @else if (analysis(); as current) {
+            @if (current.note) {
+              <div class="notice notice--info" role="status">
+                <span class="material-icons-outlined" aria-hidden="true">info</span>
+                <div>
+                  <strong>Information sur le modèle</strong>
+                  <p>{{ current.note }}</p>
+                </div>
+              </div>
+            }
+
+            @if (current.question) {
+              <p class="asked-question">
+                <span class="material-icons-outlined" aria-hidden="true">help_outline</span>
+                {{ current.question }}
+              </p>
+            }
+
+            <p class="ai-summary">{{ current.analysis.summary }}</p>
+
+            <div class="ai-sections">
+              <section class="ai-section">
+                <h3>
+                  <span class="material-icons-outlined" aria-hidden="true">trending_up</span>
+                  Tendances
+                </h3>
+                <ul>
+                  @for (item of current.analysis.trends; track item) {
+                    <li>{{ item }}</li>
+                  }
+                </ul>
+              </section>
+
+              <section class="ai-section ai-section--risk">
+                <h3>
+                  <span class="material-icons-outlined" aria-hidden="true">warning_amber</span>
+                  Risques
+                </h3>
+                <ul>
+                  @for (item of current.analysis.risks; track item) {
+                    <li>{{ item }}</li>
+                  }
+                </ul>
+              </section>
+
+              <section class="ai-section ai-section--reco">
+                <h3>
+                  <span class="material-icons-outlined" aria-hidden="true">lightbulb</span>
+                  Recommandations
+                </h3>
+                <ul>
+                  @for (item of current.analysis.recommendations; track item) {
+                    <li>{{ item }}</li>
+                  }
+                </ul>
+              </section>
+            </div>
+          } @else {
+            <div class="empty-state">
+              <span class="material-icons-outlined" aria-hidden="true">auto_awesome</span>
+              <h3>Aucune analyse générée</h3>
+              <p>
+                Lancez une analyse pour obtenir une synthèse des ventes, des
+                risques et des actions prioritaires.
+              </p>
+              <button type="button" class="btn btn--primary" (click)="generate()">
+                <span class="material-icons-outlined" aria-hidden="true">auto_awesome</span>
+                Générer l'analyse
+              </button>
+            </div>
+          }
+
+          <form class="question-form" (submit)="submitQuestion($event)">
+            <label for="ai-question">Poser une question sur les ventes</label>
+            <div class="question-row">
+              <input
+                id="ai-question"
+                name="question"
+                type="text"
+                maxlength="500"
+                autocomplete="off"
+                placeholder="Ex. : quel est le risque principal pour janvier ?"
+                [value]="question()"
+                (input)="onQuestionInput($event)"
+                [disabled]="loading()"
+              />
+              <button
+                type="submit"
+                class="btn btn--primary"
+                [disabled]="loading() || !question().trim()"
+              >
+                <span class="material-icons-outlined" aria-hidden="true">send</span>
+                {{ loading() ? 'Analyse…' : 'Analyser' }}
+              </button>
+            </div>
+            <p class="field-help">
+              La question est envoyée avec les données agrégées. La clé Gemini
+              reste sur le serveur.
+            </p>
+          </form>
+        </div>
+      </section>
+
+      <aside class="analysis-side" aria-label="Contexte et méthode">
+        <article class="card context-card">
+          <div class="card-head">
+            <div>
+              <h2>Contexte transmis</h2>
+              <p class="card-subtitle">Données agrégées, sans informations personnelles.</p>
+            </div>
+          </div>
+
+          @if (dashboard(); as d) {
+            <dl class="context-list">
+              <div>
+                <dt>Période analysée</dt>
+                <dd>{{ d.period.last_actual.label }}</dd>
+              </div>
+              <div>
+                <dt>Ventes · 12 mois</dt>
+                <dd>{{ money(d.kpis.total_revenue_12m) }}</dd>
+              </div>
+              <div>
+                <dt>Prévision · ce mois</dt>
+                <dd>{{ money(d.kpis.current_forecast.value) }}</dd>
+              </div>
+              <div>
+                <dt>Prévision · mois suivant</dt>
+                <dd>{{ money(d.kpis.next_forecast.value) }}</dd>
+              </div>
+              <div>
+                <dt>Modèle retenu</dt>
+                <dd>{{ d.kpis.model.name }}</dd>
+              </div>
+              <div>
+                <dt>Probabilité de hausse</dt>
+                <dd>{{ percent(d.kpis.growth_probability) }}</dd>
+              </div>
+            </dl>
+          } @else if (dashboardLoading()) {
+            <div class="context-loading" role="status" aria-live="polite">
+              <span class="spinner material-icons-outlined" aria-hidden="true">progress_activity</span>
+              Chargement du contexte…
+            </div>
+          } @else {
+            <p class="context-empty">Contexte indisponible.</p>
+          }
+        </article>
+
+        <article class="card method-card">
+          <div class="card-head">
+            <div>
+              <h2>Méthode</h2>
+              <p class="card-subtitle">De la donnée à la recommandation.</p>
+            </div>
+          </div>
+          <ol class="method-list">
+            <li>
+              <span class="method-index">01</span>
+              <div>
+                <strong>Données mensuelles</strong>
+                <p>48 mois de ventes, commandes et catégories.</p>
+              </div>
+            </li>
+            <li>
+              <span class="method-index">02</span>
+              <div>
+                <strong>Modèles ML</strong>
+                <p>15 modèles entraînés localement, dont 3 ensembles.</p>
+              </div>
+            </li>
+            <li>
+              <span class="method-index">03</span>
+              <div>
+                <strong>Synthèse Gemini</strong>
+                <p>Analyse textuelle et recommandations actionnables.</p>
+              </div>
+            </li>
+          </ol>
+          <p class="method-note">
+            La clé API reste côté serveur. Le navigateur ne reçoit que la synthèse
+            et les agrégats nécessaires au tableau de bord.
+          </p>
+        </article>
+      </aside>
+    </div>
+  </div>
+</main>

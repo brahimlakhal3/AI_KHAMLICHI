@@ -1,0 +1,37 @@
+<header class="app-header">
+  <div class="container header-inner">
+    <a class="brand" routerLink="/" aria-label="Verdant, retour au tableau de bord">
+      <span class="brand-mark" aria-hidden="true">
+        <span class="material-icons-outlined">insights</span>
+      </span>
+      <span class="brand-name">Verdant</span>
+      <span class="brand-tag">Ventes</span>
+    </a>
+
+    <nav class="main-nav" aria-label="Navigation principale">
+      <a
+        routerLink="/"
+        routerLinkActive="is-active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        ariaCurrentWhenActive="page"
+      >
+        Tableau de bord
+      </a>
+      <a
+        routerLink="/analyse"
+        routerLinkActive="is-active"
+        ariaCurrentWhenActive="page"
+      >
+        Analyse IA
+      </a>
+    </nav>
+
+    <div class="header-user">
+      <span class="header-date">{{ currentDate }}</span>
+      <span class="user-chip" title="Espace analyste">
+        <span class="avatar" aria-hidden="true">AK</span>
+        <span class="user-name">Analyste</span>
+      </span>
+    </div>
+  </div>
+</header>
